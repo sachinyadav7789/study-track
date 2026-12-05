@@ -16,7 +16,6 @@ function showToast(message) {
     container.id = "toast-container";
     document.body.appendChild(container);
   }
-  
   const toast = document.createElement("div");
   toast.className = "toast-msg";
   toast.innerHTML = message;
@@ -29,23 +28,34 @@ function showToast(message) {
   }, 3000);
 }
 
-/* LOCK SCREEN */
-let codeBuf = ""; const dots = document.getElementById("dots");
+/* 🔐 LOCK SCREEN & KEYPAD (FIXED) */
+let codeBuf = ""; 
+const dots = document.getElementById("dots");
+const keypadEl = document.getElementById("keypad"); // Element ko bahar nikal liya taaki pura load hoke hi chale
+
 function renderKeypad() {
-  const kp = document.getElementById("keypad"); kp.innerHTML = "";
+  if(!keypadEl) return;
+  keypadEl.innerHTML = "";
   ["1","2","3","4","5","6","7","8","9","⌫","0","✓"].forEach(k => {
-    let b = document.createElement("div"); b.className = "key"; b.textContent = k;
+    let b = document.createElement("div"); 
+    b.className = "key"; 
+    b.textContent = k;
     b.onclick = () => {
       if(k === "⌫") codeBuf = codeBuf.slice(0,-1);
       else if(k === "✓") return checkCode();
       else if(codeBuf.length < 6) codeBuf += k;
-      [...dots.children].forEach((d,i) => d.classList.toggle("filled", i < codeBuf.length));
+      
+      if(dots) [...dots.children].forEach((d,i) => d.classList.toggle("filled", i < codeBuf.length));
       if(codeBuf.length === 6) setTimeout(checkCode, 150);
     };
-    kp.appendChild(b);
+    keypadEl.appendChild(b);
   });
 }
-renderKeypad();
+
+// DOM fully load hone ke baad render karo
+document.addEventListener("DOMContentLoaded", () => {
+    renderKeypad();
+});
 
 async function checkCode() {
   if(codeBuf.length !== 6) return;
@@ -57,10 +67,13 @@ async function checkCode() {
       document.getElementById("nav").classList.remove("hidden");
       renderHome();
     } else {
-      codeBuf = ""; [...dots.children].forEach(d => d.classList.remove("filled"));
+      codeBuf = ""; 
+      if(dots) [...dots.children].forEach(d => d.classList.remove("filled"));
       document.getElementById("lockMsg").textContent = "❌ Arey! Galat Code";
     }
-  } catch(e) { document.getElementById("lockMsg").textContent = "⚠️ Network issue"; }
+  } catch(e) { 
+    document.getElementById("lockMsg").textContent = "⚠️ Network issue"; 
+  }
 }
 
 /* NAV */

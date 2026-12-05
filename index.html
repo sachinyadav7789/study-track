@@ -37,8 +37,10 @@
     </div>
   </div>
 
+  <!-- Main App -->
   <div class="app hidden" id="app"><div id="view"></div></div>
 
+  <!-- Bottom Nav -->
   <nav class="bottomnav hidden" id="nav">
     <button class="navbtn active" data-t="home" onclick="window.__nav('home')">Home</button>
     <button class="navbtn" data-t="today" onclick="window.__nav('today')">Daily Log</button>
@@ -52,12 +54,14 @@
   <script type="module" src="script.js"></script>
   
   <script>
+    // Service Worker
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW error', err));
       });
     }
 
+    // PWA Install Prompt
     let deferredPrompt;
     const installBar = document.getElementById('installAppBar');
     const installBtn = document.getElementById('installBtn');
