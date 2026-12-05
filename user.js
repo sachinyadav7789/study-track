@@ -1,12 +1,33 @@
 import { db } from "./firebase-config.js";
 import { doc, getDoc, getDocs, collection, onSnapshot, setDoc, addDoc, deleteDoc, updateDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-const state = { profile: null, search: "" };
+const state = { profile: null };
 const view = document.getElementById("view");
 let allChapters = [], currentLog = { entries: {} }, allPlans = [];
 let unsubs = [];
 
 function getToday() { return new Date().toLocaleDateString("en-GB").replace(/\//g,"-"); }
+
+/* 🍞 CUSTOM TOAST FUNCTION */
+function showToast(message) {
+  let container = document.getElementById("toast-container");
+  if(!container) {
+    container = document.createElement("div");
+    container.id = "toast-container";
+    document.body.appendChild(container);
+  }
+  
+  const toast = document.createElement("div");
+  toast.className = "toast-msg";
+  toast.innerHTML = message;
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.3s ease';
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
 
 /* LOCK SCREEN */
 let codeBuf = ""; const dots = document.getElementById("dots");
@@ -37,9 +58,9 @@ async function checkCode() {
       renderHome();
     } else {
       codeBuf = ""; [...dots.children].forEach(d => d.classList.remove("filled"));
-      document.getElementById("lockMsg").textContent = "❌ Wrong Code";
+      document.getElementById("lockMsg").textContent = "❌ Arey! Galat Code";
     }
-  } catch(e) { document.getElementById("lockMsg").textContent = "⚠️ Network Error"; }
+  } catch(e) { document.getElementById("lockMsg").textContent = "⚠️ Network issue"; }
 }
 
 /* NAV */
@@ -56,23 +77,24 @@ function renderHome() {
   unsubs.forEach(u=>u()); unsubs = [];
   state.profile = null;
   view.innerHTML = `
-    <h2 style="margin-bottom:20px;">Hi, Savi 👋</h2>
-    <div class="profile-card savi" onclick="window.__pick('savi')">
+    <h2 style="margin-bottom:24px; font-size:26px; font-weight:600;">Hi, Savi 👋</h2>
+    <div class="profile-card savi" id="btn-pick-savi">
       <div class="avatar">S</div>
-      <div><h3 style="margin:0;">Savi</h3><span style="color:#e5e7eb; font-size:13px;">Master Chart</span></div>
+      <div><h3 style="margin:0; font-size:18px;">Savi</h3><span style="color:var(--text-muted); font-size:14px;">Master Chart</span></div>
     </div>
-    <div class="profile-card savis" onclick="window.__pick('savis')">
+    <div class="profile-card savis" id="btn-pick-savis">
       <div class="avatar">S'</div>
-      <div><h3 style="margin:0;">Savi's</h3><span style="color:#e5e7eb; font-size:13px;">Flexible Log</span></div>
+      <div><h3 style="margin:0; font-size:18px;">Savi's</h3><span style="color:var(--text-muted); font-size:14px;">Flexible Log</span></div>
     </div>
   `;
-  window.__pick = (id) => { state.profile = id; renderToday(); window.__nav("today"); };
+  document.getElementById("btn-pick-savi").onclick = () => { state.profile = 'savi'; renderToday(); window.__nav("today"); };
+  document.getElementById("btn-pick-savis").onclick = () => { state.profile = 'savis'; renderToday(); window.__nav("today"); };
 }
 
-/* DAILY LOG (Only Today, Midnight Lock) */
+/* DAILY LOG */
 function renderToday() {
   if(!state.profile) return renderHome();
-  view.innerHTML = `<p style="text-align:center; padding:40px;">Loading...</p>`;
+  view.innerHTML = `<p style="text-align:center; padding:40px; color:var(--text-muted);">Loading...</p>`;
   unsubs.forEach(u=>u()); unsubs = [];
   
   const today = getToday();
@@ -97,57 +119,80 @@ function renderTodayUI() {
   const loggedChapters = allChapters.filter(c => entries[c.id]);
   const today = getToday();
   const todayPlans = allPlans.filter(t => t.date <= today);
-  
-  // Midnight Lock Logic
-  const now = new Date();
-  const isLocked = currentLog.locked || false; // Admin can lock
-  const isMidnight = now.getHours() === 0 && now.getMinutes() === 0; // Basic check, actual lock is date-based
 
   view.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
-      <h2 style="margin:0;">Daily Log</h2>
-      <button class="btn btn-sm" onclick="window.__nav('home')">← Back</button>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+      <h2 style="margin:0; font-size:24px;">Aaj ka Padhai 📚</h2>
+      <button class="btn btn-sm" style="background:var(--glass); box-shadow:none; border:1px solid var(--glass-border);" id="btn-back-home">← Back</button>
     </div>
 
-    ${isLocked ? `<p style="color:#ef4444; font-weight:bold; margin-bottom:15px;">🔒 This day is locked by Admin.</p>` : 
-      `<button class="btn" style="margin-bottom:20px;" onclick="window.__openPicker()">+ Select Chapter to Log</button>`}
+    <button class="btn" style="margin-bottom:24px;" id="btn-add-chapters">+ Naya Chapter Add karo</button>
 
     <div class="main-box">
       <div class="box-header">
-        <div><b style="font-size:16px; color:#3b82f6;">📅 ${today}</b> <span style="font-size:12px; color:#9ca3af; margin-left:10px;">(Today)</span></div>
-        <span style="font-size:12px; color:#9ca3af;">${isLocked ? '🔒 Locked' : 'Editable'}</span>
+        <div><b style="font-size:16px;">Aaj kya padha?</b></div>
+        <span style="font-size:13px; color:var(--text-muted);">${today}</span>
       </div>
-      <div class="box-body">
-        ${loggedChapters.length === 0 ? '<p style="color:#6b7280; font-size:13px; text-align:center; padding:20px;">No chapters logged yet.</p>' : ''}
-        ${loggedChapters.map(c => `
-          <div class="inner-item">
-            <div><b style="font-size:14px; color:#e5e7eb;">${c.name}</b><br><small style="color:#9ca3af;">${c.subject}</small></div>
-            <div style="display:flex; gap:6px;">
-              ${!isLocked ? `<button class="btn-sm" onclick="window.__openLog('${c.id}', '${c.name}')">Edit</button>
-              <button class="btn-sm btn-danger" onclick="window.__removeLog('${c.id}')">Remove</button>` : `<span style="font-size:12px; color:#9ca3af;">Read-only</span>`}
-            </div>
-          </div>
-        `).join("")}
+      <div class="box-body" id="logged-chapters-list">
+        ${loggedChapters.length === 0 ? '<p style="color:var(--text-muted); font-size:14px; text-align:center; padding:10px;">Kuch nahi padha abhi tak? 😴</p>' : ''}
       </div>
     </div>
 
     <div class="main-box">
-      <div class="box-header"><div><b style="font-size:16px; color:#10b981;">🎯 Pending Plans</b></div></div>
-      <div class="box-body">
-        ${todayPlans.length === 0 ? '<p style="color:#6b7280; font-size:13px; text-align:center; padding:20px;">No pending tasks for today.</p>' : ''}
-        ${todayPlans.map(t => `
-          <div class="inner-item">
-            <div><b style="font-size:14px; color:#e5e7eb;">${t.title}</b><br><small style="color:#9ca3af;">${t.date}</small></div>
-            <button class="btn-sm btn-ok" onclick="window.__pickTask('${t.id}', '${t.title}')">Pick</button>
-          </div>
-        `).join("")}
+      <div class="box-header"><div><b style="font-size:16px; color:var(--ok);">Kal ke Tasks (Pending)</b></div></div>
+      <div class="box-body" id="pending-tasks-list">
+        ${todayPlans.length === 0 ? '<p style="color:var(--text-muted); font-size:14px; text-align:center; padding:10px;">Koi task pending nahi hai.</p>' : ''}
       </div>
     </div>
   `;
+
+  document.getElementById("btn-back-home").onclick = () => window.__nav('home');
+  document.getElementById("btn-add-chapters").onclick = window.__openMultiPicker;
+
+  const listEl = document.getElementById("logged-chapters-list");
+  loggedChapters.forEach(c => {
+    const item = document.createElement("div");
+    item.className = "inner-item";
+    item.innerHTML = `<div><b style="font-size:15px;">${c.name}</b><br><small style="color:var(--text-muted);">${c.subject}</small></div>`;
+    
+    const btnGroup = document.createElement("div");
+    btnGroup.style.display = "flex";
+    btnGroup.style.gap = "8px";
+    
+    const editBtn = document.createElement("button");
+    editBtn.className = "btn-sm";
+    editBtn.textContent = "Edit";
+    editBtn.onclick = () => window.__openLog(c.id, c.name);
+    
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn-sm btn-danger";
+    delBtn.textContent = "Remove";
+    delBtn.onclick = () => window.__removeLog(c.id);
+    
+    btnGroup.appendChild(editBtn);
+    btnGroup.appendChild(delBtn);
+    item.appendChild(btnGroup);
+    listEl.appendChild(item);
+  });
+
+  const tasksEl = document.getElementById("pending-tasks-list");
+  todayPlans.forEach(t => {
+    const item = document.createElement("div");
+    item.className = "inner-item";
+    item.innerHTML = `<div><b style="font-size:15px;">${t.title}</b><br><small style="color:var(--text-muted);">${t.date}</small></div>`;
+    
+    const pickBtn = document.createElement("button");
+    pickBtn.className = "btn-sm btn-ok";
+    pickBtn.textContent = "Pick";
+    pickBtn.onclick = () => window.__pickTask(t.id, t.title);
+    
+    item.appendChild(pickBtn);
+    tasksEl.appendChild(item);
+  });
 }
 
 window.__removeLog = async (chId) => {
-  if(!confirm("Remove this chapter from today's log?")) return;
+  if(!confirm("Pakka remove karna hai?")) return;
   const today = getToday();
   const logRef = doc(db, "profiles", state.profile, "dailyLogs", today);
   const snap = await getDoc(logRef);
@@ -155,172 +200,341 @@ window.__removeLog = async (chId) => {
     let log = snap.data();
     delete log.entries[chId];
     await setDoc(logRef, log, { merge: true });
+    showToast("🗑️ Hata diya! Wapas padhna ho toh add kar lena.");
   }
 };
 
-/* CHAPTER PICKER MODAL */
-window.__openPicker = () => {
-  document.getElementById("modalRoot").innerHTML = `
-    <div class="modal" onclick="if(event.target===this)this.remove()">
-      <div class="sheet">
-        <h3 style="margin-top:0;">Select Chapter</h3>
-        <input type="text" id="pickSearch" placeholder="🔍 Search chapters..." oninput="window.__filterPick(this.value)">
-        <div id="pickList" style="max-height:50vh; overflow-y:auto; margin-top:15px;">
-          ${renderPickList()}
-        </div>
-      </div>
-    </div>
-  `;
-  window.__filterPick = (val) => {
-    let filtered = allChapters.filter(c => c.name.toLowerCase().includes(val.toLowerCase()));
-    document.getElementById("pickList").innerHTML = filtered.map(c => `
-      <div class="inner-item" style="padding:10px;">
-        <div><b style="font-size:14px;">${c.name}</b><br><small style="color:#9ca3af;">${c.subject}</small></div>
-        <button class="btn-sm" onclick="window.__openLog('${c.id}', '${c.name}', true)">Select</button>
+/* MULTI-SELECT PICKER WITH INDIVIDUAL FORMS */
+window.__openMultiPicker = () => {
+  let selected = new Set();
+  const renderList = (search = "") => {
+    let filtered = allChapters.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
+    if(filtered.length === 0) return `<p style="text-align:center; color:var(--text-muted); padding:20px;">Kuch nahi mila.</p>`;
+    return filtered.map(c => `
+      <div class="cb-wrapper ${selected.has(c.id)?'active':''}" data-id="${c.id}">
+        <div class="cb-box">${selected.has(c.id)?'✓':''}</div>
+        <div style="flex:1;"><b style="font-size:15px;">${c.name}</b><br><small style="color:var(--text-muted);">${c.subject}</small></div>
       </div>
     `).join("");
   };
-};
 
-function renderPickList() {
-  return allChapters.map(c => `
-    <div class="inner-item" style="padding:10px;">
-      <div><b style="font-size:14px;">${c.name}</b><br><small style="color:#9ca3af;">${c.subject}</small></div>
-      <button class="btn-sm" onclick="window.__openLog('${c.id}', '${c.name}', true)">Select</button>
-    </div>
-  `).join("");
-}
-
-/* LOG MODAL */
-window.__openLog = (id, name, fromPicker = false) => {
-  if(fromPicker) document.getElementById("modalRoot").innerHTML = "";
-  
-  const existing = currentLog.entries?.[id] || {};
-  const src = existing.source || "NCERT";
-  const pyqDone = existing.pyq?.done || false;
-  const pyqNote = existing.pyq?.note || "";
-  const sumDone = existing.summary?.done || false;
-  const sumNote = existing.summary?.note || "";
-
-  document.getElementById("modalRoot").innerHTML += `
+  document.getElementById("modalRoot").innerHTML = `
     <div class="modal" onclick="if(event.target===this)this.remove()">
       <div class="sheet">
-        <h3 style="margin-top:0; margin-bottom:20px;">${name}</h3>
-        <label style="color:#9ca3af; font-size:13px; margin-bottom:6px; display:block;">Source Studied</label>
-        <select id="src" style="margin-bottom:15px;">
+        <h3 style="margin-top:0; font-size:20px;">Chapters Select karo</h3>
+        <input type="text" id="multiSearch" placeholder="🔍 Chapter dhundho...">
+        <div id="multiList" style="max-height:50vh; overflow-y:auto; margin-top:16px;">
+          ${renderList()}
+        </div>
+        <button class="btn" style="margin-top:20px;" id="btn-confirm-multi">Aage badho (Fill Details) →</button>
+        <button class="btn" style="background:var(--glass); margin-top:12px; box-shadow:none; border:1px solid var(--glass-border);" id="btn-cancel-multi">Cancel</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("multiSearch").oninput = (e) => {
+    document.getElementById("multiList").innerHTML = renderList(e.target.value);
+    attachListEvents();
+  };
+
+  const attachListEvents = () => {
+    document.querySelectorAll(".cb-wrapper").forEach(wrapper => {
+      wrapper.onclick = () => {
+        const id = wrapper.dataset.id;
+        if(selected.has(id)) selected.delete(id); else selected.add(id);
+        wrapper.classList.toggle('active');
+        wrapper.querySelector('.cb-box').textContent = selected.has(id) ? '✓' : '';
+      };
+    });
+  };
+  attachListEvents();
+
+  document.getElementById("btn-cancel-multi").onclick = () => document.getElementById("modalRoot").innerHTML = "";
+  document.getElementById("btn-confirm-multi").onclick = () => {
+    if(selected.size === 0) return showToast("😅 Ek toh select karo yaar!");
+    document.getElementById("modalRoot").innerHTML = "";
+    window.__openBulkForm(Array.from(selected));
+  };
+};
+
+/* BULK FORM (Individual boxes per chapter) */
+window.__openBulkForm = (ids) => {
+  const formHTML = ids.map(id => {
+    const ch = allChapters.find(c => c.id === id);
+    if(!ch) return "";
+    return `
+      <div class="chapter-form-box" data-id="${id}">
+        <h4>${ch.name}</h4>
+        <div class="form-grid">
+          <div>
+            <label style="color:var(--text-muted); font-size:13px; margin-bottom:6px; display:block;">Kaha se padha? (Source)</label>
+            <select class="src-select" style="margin-bottom:10px;">
+              <option>NCERT</option><option>Notes</option><option>Both</option><option>Revision</option><option>Other</option>
+            </select>
+            <input type="text" class="src-other" placeholder="Aur kuch? (Custom)" style="display:none; margin-bottom:10px;">
+          </div>
+          <div class="label-row" style="margin-bottom:6px;">PYQ kiya? 📝
+            <div class="toggle toggle-pyq"><span class="toggle-text">Nahi</span></div>
+          </div>
+          <input type="text" class="pyq-note" placeholder="Kya kiya? (Notes)" style="margin-bottom:10px;">
+          
+          <div class="label-row" style="margin-bottom:6px;">Summary banaya? 📋
+            <div class="toggle toggle-sum"><span class="toggle-text">Nahi</span></div>
+          </div>
+          <input type="text" class="sum-note" placeholder="Summary details...">
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  document.getElementById("modalRoot").innerHTML = `
+    <div class="modal">
+      <div class="sheet">
+        <h3 style="margin-top:0; margin-bottom:20px; font-size:20px;">Details fill karo</h3>
+        <div style="max-height:65vh; overflow-y:auto; padding-right:5px;">
+          ${formHTML}
+        </div>
+        <button class="btn" style="margin-top:20px;" id="btn-save-bulk">💾 Ruk jaa... save karta hu</button>
+        <button class="btn" style="background:var(--glass); margin-top:12px; box-shadow:none; border:1px solid var(--glass-border);" id="btn-cancel-bulk">Cancel</button>
+      </div>
+    </div>
+  `;
+
+  document.querySelectorAll(".chapter-form-box").forEach(box => {
+    const sel = box.querySelector(".src-select");
+    const other = box.querySelector(".src-other");
+    sel.onchange = () => other.style.display = sel.value === "Other" ? "block" : "none";
+    
+    const pyqTog = box.querySelector(".toggle-pyq");
+    pyqTog.onclick = () => {
+      pyqTog.classList.toggle("on");
+      pyqTog.querySelector(".toggle-text").innerText = pyqTog.classList.contains("on") ? "Haan" : "Nahi";
+    };
+    
+    const sumTog = box.querySelector(".toggle-sum");
+    sumTog.onclick = () => {
+      sumTog.classList.toggle("on");
+      sumTog.querySelector(".toggle-text").innerText = sumTog.classList.contains("on") ? "Haan" : "Nahi";
+    };
+  });
+
+  document.getElementById("btn-cancel-bulk").onclick = () => document.getElementById("modalRoot").innerHTML = "";
+  document.getElementById("btn-save-bulk").onclick = async () => {
+    const today = getToday();
+    const logRef = doc(db, "profiles", state.profile, "dailyLogs", today);
+    const snap = await getDoc(logRef);
+    let log = snap.exists() ? snap.data() : { entries: {} };
+
+    document.querySelectorAll(".chapter-form-box").forEach(box => {
+      const id = box.dataset.id;
+      const srcSel = box.querySelector(".src-select");
+      const srcOther = box.querySelector(".src-other");
+      const pyqTog = box.querySelector(".toggle-pyq");
+      const pyqNote = box.querySelector(".pyq-note");
+      const sumTog = box.querySelector(".toggle-sum");
+      const sumNote = box.querySelector(".sum-note");
+
+      log.entries[id] = {
+        source: srcSel.value,
+        customSource: srcSel.value === "Other" ? srcOther.value : "",
+        pyq: { done: pyqTog.classList.contains("on"), note: pyqNote.value },
+        summary: { done: sumTog.classList.contains("on"), note: sumNote.value }
+      };
+    });
+
+    await setDoc(logRef, log, { merge: true });
+    document.getElementById("modalRoot").innerHTML = "";
+    showToast("✨ Haan shai h, aaj tu giye kaam se padti ni h na... ruk tu. Save ho gaya! 🚀");
+  };
+};
+
+/* EDIT SINGLE CHAPTER LOG */
+window.__openLog = (id, name) => {
+  const existing = currentLog.entries?.[id] || {};
+  const src = existing.source || "NCERT";
+  const isOther = src === "Other";
+  const pyqDone = existing.pyq?.done || false;
+  const sumDone = existing.summary?.done || false;
+
+  document.getElementById("modalRoot").innerHTML = `
+    <div class="modal" onclick="if(event.target===this)this.remove()">
+      <div class="sheet">
+        <h3 style="margin-top:0; margin-bottom:24px; font-size:22px;">${name}</h3>
+        
+        <label style="color:var(--text-muted); font-size:14px; margin-bottom:8px; display:block;">Kaha se padha? (Source)</label>
+        <select id="src" style="margin-bottom:12px;">
           <option ${src==="NCERT"?"selected":""}>NCERT</option>
           <option ${src==="Notes"?"selected":""}>Notes</option>
           <option ${src==="Both"?"selected":""}>Both</option>
+          <option ${src==="Revision"?"selected":""}>Revision</option>
+          <option ${src==="Other"?"selected":""}>Other</option>
         </select>
-        <div class="label-row">PYQ Done? <div class="toggle ${pyqDone?"on":""}" onclick="this.classList.toggle('on')" id="togPyq"></div></div>
-        <input type="text" id="notePyq" placeholder="PYQ notes" value="${pyqNote}" style="margin-bottom:15px;">
-        <div class="label-row">Summary Done? <div class="toggle ${sumDone?"on":""}" onclick="this.classList.toggle('on')" id="togSum"></div></div>
-        <input type="text" id="noteSum" placeholder="Summary notes" value="${sumNote}" style="margin-bottom:20px;">
-        <button class="btn" onclick="window.__saveLog('${id}')">💾 Save</button>
-        <button class="btn" style="background:#374151; margin-top:10px;" onclick="document.getElementById('modalRoot').innerHTML=''">Cancel</button>
+        <input type="text" id="otherSrc" placeholder="Aur kuch?" value="${isOther?existing.customSource||"":""}" style="display:${isOther?'block':'none'}; margin-bottom:16px;">
+        
+        <div class="label-row">PYQ kiya? 📝 <div class="toggle ${pyqDone?"on":""}" id="togPyq"><span class="toggle-text">${pyqDone?'Haan':'Nahi'}</span></div></div>
+        <input type="text" id="notePyq" placeholder="Kya kiya? (Notes)" value="${existing.pyq?.note||""}" style="margin-bottom:20px;">
+        
+        <div class="label-row">Summary banaya? 📋 <div class="toggle ${sumDone?"on":""}" id="togSum"><span class="toggle-text">${sumDone?'Haan':'Nahi'}</span></div></div>
+        <input type="text" id="noteSum" placeholder="Summary details..." value="${existing.summary?.note||""}" style="margin-bottom:24px;">
+        
+        <button class="btn" id="btn-save-single">💾 Ruk jaa... save karta hu</button>
+        <button class="btn" style="background:var(--glass); margin-top:12px; box-shadow:none; border:1px solid var(--glass-border);" onclick="document.getElementById('modalRoot').innerHTML=''">Cancel</button>
       </div>
     </div>`;
-};
 
-window.__saveLog = async (chId) => {
-  const today = getToday();
-  const logRef = doc(db, "profiles", state.profile, "dailyLogs", today);
-  const snap = await getDoc(logRef);
-  let log = snap.exists() ? snap.data() : { entries: {} };
-  
-  log.entries[chId] = { 
-    source: document.getElementById("src").value, 
-    pyq: {done: document.getElementById("togPyq").classList.contains("on"), note: document.getElementById("notePyq").value}, 
-    summary: {done: document.getElementById("togSum").classList.contains("on"), note: document.getElementById("noteSum").value} 
+  document.getElementById("src").onchange = (e) => {
+    document.getElementById("otherSrc").style.display = e.target.value === 'Other' ? 'block' : 'none';
   };
   
-  await setDoc(logRef, log, { merge: true });
-  document.getElementById("modalRoot").innerHTML = "";
+  const pyqTog = document.getElementById("togPyq");
+  pyqTog.onclick = () => {
+    pyqTog.classList.toggle("on");
+    pyqTog.querySelector(".toggle-text").innerText = pyqTog.classList.contains("on") ? "Haan" : "Nahi";
+  };
+  
+  const sumTog = document.getElementById("togSum");
+  sumTog.onclick = () => {
+    sumTog.classList.toggle("on");
+    sumTog.querySelector(".toggle-text").innerText = sumTog.classList.contains("on") ? "Haan" : "Nahi";
+  };
+
+  document.getElementById("btn-save-single").onclick = async () => {
+    const today = getToday();
+    const logRef = doc(db, "profiles", state.profile, "dailyLogs", today);
+    const snap = await getDoc(logRef);
+    let log = snap.exists() ? snap.data() : { entries: {} };
+    
+    const srcVal = document.getElementById("src").value;
+    const customSource = srcVal === "Other" ? document.getElementById("otherSrc").value : "";
+    
+    log.entries[id] = { 
+      source: srcVal, customSource,
+      pyq: {done: document.getElementById("togPyq").classList.contains("on"), note: document.getElementById("notePyq").value}, 
+      summary: {done: document.getElementById("togSum").classList.contains("on"), note: document.getElementById("noteSum").value} 
+    };
+    
+    await setDoc(logRef, log, { merge: true });
+    document.getElementById("modalRoot").innerHTML = "";
+    showToast("✨ Haan shai h, aaj tu giye kaam se padti ni h na... ruk tu. Save ho gaya! 🚀");
+  };
 };
 
-/* TASKS MANAGEMENT */
+/* TASKS & HISTORY */
 function renderTasks() {
   if(!state.profile) return renderHome();
   view.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
-      <h2 style="margin:0;">Task Planner</h2>
-      <button class="btn btn-sm" onclick="window.__nav('home')">← Back</button>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+      <h2 style="margin:0; font-size:24px;">Aaj ke Tasks 🎯</h2>
+      <button class="btn btn-sm" style="background:var(--glass); box-shadow:none; border:1px solid var(--glass-border);" id="btn-back-home-2">← Back</button>
     </div>
-    <button class="btn" style="margin-bottom:20px;" onclick="window.__openAddPlan()">+ Add New Plan</button>
+    <button class="btn" style="margin-bottom:24px;" id="btn-add-plan">+ Naya Task Add karo</button>
     <div class="main-box">
-      <div class="box-header"><div><b style="font-size:16px;">All Planned Tasks</b></div></div>
+      <div class="box-header"><div><b style="font-size:16px;">Saare Tasks</b></div></div>
       <div class="box-body" id="planList">Loading...</div>
     </div>
   `;
   
-  window.__openAddPlan = () => {
+  document.getElementById("btn-back-home-2").onclick = () => window.__nav('home');
+  document.getElementById("btn-add-plan").onclick = () => {
     document.getElementById("modalRoot").innerHTML = `
       <div class="modal" onclick="if(event.target===this)this.remove()">
         <div class="sheet">
-          <h3 style="margin-top:0;">Add New Plan</h3>
+          <h3 style="margin-top:0; font-size:20px;">Naya Task kya hai?</h3>
           <input type="text" id="planTitle" placeholder="Task description...">
           <input type="date" id="planDate">
-          <button class="btn" onclick="window.__savePlan()">Save Plan</button>
+          <button class="btn" id="btn-save-plan">Save Task</button>
+          <button class="btn" style="background:var(--glass); margin-top:12px; box-shadow:none; border:1px solid var(--glass-border);" onclick="document.getElementById('modalRoot').innerHTML=''">Cancel</button>
         </div>
       </div>`;
-  };
-  
-  window.__savePlan = async () => {
-    const title = document.getElementById("planTitle").value;
-    const dateInput = document.getElementById("planDate").value;
-    if(!title || !dateInput) return alert("Enter title & date");
-    const formattedDate = dateInput.split("-").reverse().join("-");
-    await addDoc(collection(db, "profiles", state.profile, "tasks"), {
-      title, date: formattedDate, status: "pending", createdAt: Date.now()
-    });
-    document.getElementById("modalRoot").innerHTML = "";
+      
+    document.getElementById("btn-save-plan").onclick = async () => {
+      const title = document.getElementById("planTitle").value;
+      const dateInput = document.getElementById("planDate").value;
+      if(!title || !dateInput) return showToast("✋ Naam aur date toh dalo!");
+      const formattedDate = dateInput.split("-").reverse().join("-");
+      await addDoc(collection(db, "profiles", state.profile, "tasks"), {
+        title, date: formattedDate, status: "pending", createdAt: Date.now()
+      });
+      document.getElementById("modalRoot").innerHTML = "";
+      showToast("🎯 Naya Task set ho gaya!");
+    };
   };
 
   onSnapshot(collection(db, "profiles", state.profile, "tasks"), snap => {
     const tasks = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a,b) => a.date.localeCompare(b.date));
-    document.getElementById("planList").innerHTML = tasks.length === 0 ? '<p style="color:#6b7280; font-size:13px; text-align:center;">No plans yet.</p>' : tasks.map(t => `
-      <div class="inner-item">
-        <div style="text-decoration: ${t.status === 'done' ? 'line-through' : 'none'}; opacity: ${t.status === 'done' ? 0.5 : 1};">
-          <b style="font-size:14px;">${t.title}</b><br><small style="color:#9ca3af;">${t.date}</small>
-        </div>
-        <div style="display:flex; gap:6px;">
-          ${t.status === "pending" ? `<button class="btn-sm btn-ok" onclick="window.__markDone('${t.id}')">Done</button>` : `<span style="color:#10b981; font-weight:bold; font-size:13px;">✓</span>`}
-          <button class="btn-sm btn-danger" onclick="window.__delPlan('${t.id}')">Del</button>
-        </div>
-      </div>
-    `).join("");
+    const listEl = document.getElementById("planList");
+    listEl.innerHTML = tasks.length === 0 ? '<p style="color:var(--text-muted); font-size:14px; text-align:center;">Koi task nahi hai.</p>' : '';
+    
+    tasks.forEach(t => {
+      const item = document.createElement("div");
+      item.className = "inner-item";
+      item.innerHTML = `<div style="text-decoration: ${t.status === 'done' ? 'line-through' : 'none'}; opacity: ${t.status === 'done' ? 0.5 : 1};">
+          <b style="font-size:15px;">${t.title}</b><br><small style="color:var(--text-muted);">${t.date}</small>
+        </div>`;
+      
+      const btnGroup = document.createElement("div");
+      btnGroup.style.display = "flex";
+      btnGroup.style.gap = "8px";
+      
+      if(t.status === "pending") {
+        const doneBtn = document.createElement("button");
+        doneBtn.className = "btn-sm btn-ok";
+        doneBtn.textContent = "Done";
+        doneBtn.onclick = async () => { 
+          await updateDoc(doc(db, "profiles", state.profile, "tasks", t.id), { status: "done" }); 
+          showToast("✅ Kaam ho gaya! Shabash.");
+        };
+        btnGroup.appendChild(doneBtn);
+      } else {
+        btnGroup.innerHTML += `<span style="color:var(--ok); font-weight:bold; font-size:13px; display:flex; align-items:center;">✓</span>`;
+      }
+      
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn-sm btn-danger";
+      delBtn.textContent = "Del";
+      delBtn.onclick = async () => { 
+        if(confirm("Delete this task?")) {
+          await deleteDoc(doc(db, "profiles", state.profile, "tasks", t.id)); 
+          showToast("🗑️ Task delete ho gaya.");
+        }
+      };
+      btnGroup.appendChild(delBtn);
+      
+      item.appendChild(btnGroup);
+      listEl.appendChild(item);
+    });
   });
-  
-  window.__markDone = async (id) => { await updateDoc(doc(db, "profiles", state.profile, "tasks", id), { status: "done" }); };
-  window.__delPlan = async (id) => { if(confirm("Delete this plan?")) await deleteDoc(doc(db, "profiles", state.profile, "tasks", id)); };
 }
 
-/* PICK TASK TO DAILY LOG */
 window.__pickTask = async (taskId, taskTitle) => {
   document.getElementById("modalRoot").innerHTML = `
     <div class="modal" onclick="if(event.target===this)this.remove()">
       <div class="sheet">
-        <h3 style="margin-top:0;">Pick Task: ${taskTitle}</h3>
-        <p style="color:#9ca3af; font-size:13px; margin-bottom:15px;">Is task ko kaunse chapter me log karna hai?</p>
-        <input type="text" id="pickSearch" placeholder="🔍 Search chapters..." oninput="window.__filterPickTask(this.value)">
-        <div id="pickListTask" style="max-height:50vh; overflow-y:auto;">${renderPickListTask(taskId, taskTitle)}</div>
+        <h3 style="margin-top:0; font-size:20px;">Pick Task: ${taskTitle}</h3>
+        <p style="color:var(--text-muted); font-size:14px; margin-bottom:16px;">Kis chapter me log karna hai?</p>
+        <input type="text" id="pickSearch" placeholder="🔍 Search...">
+        <div id="pickListTask" style="max-height:50vh; overflow-y:auto;"></div>
       </div>
     </div>`;
   
-  window.__filterPickTask = (val) => {
+  const renderTaskChapters = (val = "") => {
     let filtered = allChapters.filter(c => c.name.toLowerCase().includes(val.toLowerCase()));
-    document.getElementById("pickListTask").innerHTML = renderPickListTask(taskId, taskTitle, filtered);
+    const el = document.getElementById("pickListTask");
+    el.innerHTML = filtered.map(c => `
+      <div class="inner-item" style="padding:14px; margin-bottom:10px;">
+        <div><b style="font-size:15px;">${c.name}</b></div>
+        <button class="btn-sm btn-ok" data-cid="${c.id}">Select</button>
+      </div>
+    `).join("");
+    
+    el.querySelectorAll(".btn-ok").forEach(btn => {
+      btn.onclick = () => window.__attachTaskToChapter(taskId, btn.dataset.cid, taskTitle);
+    });
   };
+  
+  renderTaskChapters();
+  document.getElementById("pickSearch").oninput = (e) => renderTaskChapters(e.target.value);
 };
-
-function renderPickListTask(taskId, taskTitle, filtered = allChapters) {
-  return filtered.map(c => `
-    <div class="inner-item" style="padding:10px;">
-      <div><b style="font-size:14px;">${c.name}</b></div>
-      <button class="btn-sm" onclick="window.__attachTaskToChapter('${taskId}', '${c.id}', '${taskTitle}')">Select</button>
-    </div>
-  `).join("");
-}
 
 window.__attachTaskToChapter = async (tId, chId, tTitle) => {
   const today = getToday();
@@ -329,72 +543,84 @@ window.__attachTaskToChapter = async (tId, chId, tTitle) => {
   let log = snap.exists() ? snap.data() : { entries: {} };
   
   log.entries[chId] = { 
-    source: "Task", 
-    pyq: {done: false, note: ""}, 
-    summary: {done: false, note: ""},
-    extra: tTitle 
+    source: "Task", pyq: {done: false, note: ""}, summary: {done: false, note: ""}, extra: tTitle 
   };
   await setDoc(logRef, log, { merge: true });
-
   await updateDoc(doc(db, "profiles", state.profile, "tasks", tId), { status: "done" });
   document.getElementById("modalRoot").innerHTML = "";
-  alert("✅ Task Picked & Logged!");
+  showToast("🎯 Task Pick ho gaya! Ab padh lo.");
 };
 
-/* HISTORY VIEW */
 function renderHistory() {
   if(!state.profile) return renderHome();
   view.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
-      <h2 style="margin:0;">History Logs</h2>
-      <button class="btn btn-sm" onclick="window.__nav('home')">← Back</button>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+      <h2 style="margin:0; font-size:24px;">Purani Yaadein 📅</h2>
+      <button class="btn btn-sm" style="background:var(--glass); box-shadow:none; border:1px solid var(--glass-border);" id="btn-back-home-3">← Back</button>
     </div>
-    <div id="historyList"><p style="text-align:center;">Loading...</p></div>
+    <div id="historyList"><p style="text-align:center; color:var(--text-muted);">Loading...</p></div>
   `;
   
+  document.getElementById("btn-back-home-3").onclick = () => window.__nav('home');
+  
   onSnapshot(collection(db, "profiles", state.profile, "dailyLogs"), snap => {
-    const docs = snap.docs.sort((a,b) => b.id.localeCompare(a.id)); // Most recent first
-    document.getElementById("historyList").innerHTML = docs.length === 0 ? '<p style="text-align:center; color:#9ca3af;">No history found.</p>' : docs.map(doc => {
+    const docs = snap.docs.sort((a,b) => b.id.localeCompare(a.id));
+    const listEl = document.getElementById("historyList");
+    listEl.innerHTML = docs.length === 0 ? '<p style="text-align:center; color:var(--text-muted);">Koi history nahi hai.</p>' : '';
+    
+    docs.forEach(doc => {
       const data = doc.data();
       const entries = data.entries || {};
-      const chapterNames = Object.keys(entries).map(chId => {
-        const ch = allChapters.find(c => c.id === chId);
-        return ch ? ch.name : "Unknown Chapter";
-      });
-      return `
-        <div class="main-box" style="cursor:pointer;" onclick="window.__viewPastLog('${doc.id}')">
-          <div class="box-header">
-            <div><b style="font-size:15px; color:#3b82f6;">📅 ${doc.id}</b></div>
-            <div style="font-size:12px; color:#9ca3af;">${chapterNames.length} chapters logged</div>
+      
+      const box = document.createElement("div");
+      box.className = "main-box";
+      box.style.marginBottom = "12px";
+      box.innerHTML = `
+        <div class="box-header" style="padding:16px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <b style="font-size:16px;">📅 ${doc.id}</b>
+            <div style="font-size:13px; color:var(--text-muted); margin-top:4px;">${Object.keys(entries).length} chapters padhe</div>
           </div>
         </div>
       `;
-    }).join("");
+      
+      const viewBtn = document.createElement("button");
+      viewBtn.className = "btn-sm";
+      viewBtn.textContent = "View Details";
+      viewBtn.onclick = () => window.__viewPastLog(doc.id);
+      
+      box.querySelector(".box-header").appendChild(viewBtn);
+      listEl.appendChild(box);
+    });
   });
 }
 
 window.__viewPastLog = async (date) => {
   const snap = await getDoc(doc(db, "profiles", state.profile, "dailyLogs", date));
   if(!snap.exists()) return;
-  const data = snap.data();
-  const entries = data.entries || {};
+  const entries = snap.data().entries || {};
   
+  const contentHtml = Object.keys(entries).length === 0 ? '<p style="color:var(--text-muted);">No entries.</p>' : Object.keys(entries).map(chId => {
+    const ch = allChapters.find(c => c.id === chId);
+    const e = entries[chId];
+    const srcText = e.source === "Other" ? e.customSource : e.source;
+    return `
+      <div class="inner-item" style="flex-direction:column; align-items:flex-start; gap:8px; margin-bottom:12px;">
+        <b style="color:var(--primary); font-size:16px;">${ch ? ch.name : 'Unknown'}</b>
+        <div style="font-size:14px; color:var(--text-muted);">📖 Source: ${srcText || 'N/A'}</div>
+        ${e.pyq?.done ? `<div style="font-size:14px; color:var(--ok);">✅ PYQ kiya: ${e.pyq.note || 'Haan'}</div>` : `<div style="font-size:14px; color:var(--text-muted);">⏳ PYQ nahi kiya</div>`}
+        ${e.summary?.done ? `<div style="font-size:14px; color:var(--ok);">✅ Summary banaya: ${e.summary.note || 'Haan'}</div>` : `<div style="font-size:14px; color:var(--text-muted);">⏳ Summary nahi banaya</div>`}
+        ${e.extra ? `<div style="font-size:14px; color:var(--primary);">📝 Task: ${e.extra}</div>` : ''}
+      </div>
+    `;
+  }).join("");
+
   document.getElementById("modalRoot").innerHTML = `
     <div class="modal" onclick="if(event.target===this)this.remove()">
       <div class="sheet">
-        <h3 style="margin-top:0;">Log for ${date}</h3>
-        ${Object.keys(entries).length === 0 ? '<p>No entries.</p>' : Object.keys(entries).map(chId => {
-          const ch = allChapters.find(c => c.id === chId);
-          const e = entries[chId];
-          return `
-            <div class="inner-item" style="flex-direction:column; align-items:flex-start; gap:5px;">
-              <b style="color:#3b82f6;">${ch ? ch.name : 'Unknown'}</b>
-              <div style="font-size:13px; color:#9ca3af;">Source: ${e.source || 'N/A'}</div>
-              ${e.pyq?.done ? `<div style="font-size:13px; color:#10b981;">PYQ Done: ${e.pyq.note || ''}</div>` : ''}
-              ${e.summary?.done ? `<div style="font-size:13px; color:#10b981;">Summary Done: ${e.summary.note || ''}</div>` : ''}
-            </div>
-          `;
-        }).join("")}
+        <h3 style="margin-top:0; font-size:20px; margin-bottom:20px;">Log for ${date}</h3>
+        ${contentHtml}
+        <button class="btn" style="background:var(--glass); margin-top:16px; box-shadow:none; border:1px solid var(--glass-border);" onclick="document.getElementById('modalRoot').innerHTML=''">Band karo</button>
       </div>
     </div>
   `;
