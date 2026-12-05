@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0b1120">
+  <title>Study Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="lockScreen">
+    <h2 style="margin-bottom:10px;">🔐 Enter Secret Code</h2>
+    <div class="dots" id="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    <div class="keypad" id="keypad"></div>
+    <p id="lockMsg" style="color:#ef4444; margin-top:20px; height:20px; font-weight:bold;"></p>
+  </div>
+
+  <div class="app hidden" id="app"><div id="view"></div></div>
+
+  <nav class="bottomnav hidden" id="nav">
+    <button class="navbtn active" data-t="home" onclick="window.__nav('home')">Home</button>
+    <button class="navbtn" data-t="today" onclick="window.__nav('today')">Daily Log</button>
+    <button class="navbtn" data-t="tasks" onclick="window.__nav('tasks')">Tasks</button>
+    <button class="navbtn" data-t="history" onclick="window.__nav('history')">History</button>
+  </nav>
+
+  <div id="modalRoot"></div>
+  <script type="module" src="user.js"></script>
+</body>
+</html>
