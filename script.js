@@ -1,14 +1,18 @@
 import { db } from "./firebase-config.js";
 import { doc, getDoc, getDocs, collection, onSnapshot, setDoc, addDoc, deleteDoc, updateDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-const state = { profile: null };
+const state = { profile: null, todayDate: getToday() }; // Date track karega
 const view = document.getElementById("view");
 let allChapters = [], currentLog = { entries: {} }, allPlans = [];
 let unsubs = [];
 
-function getToday() { return new Date().toLocaleDateString("en-GB").replace(/\//g,"-"); }
+function getToday() { 
+  let d = new Date(); 
+  // YYYY-MM-DD format me return karega (Firestore sort ke liye best)
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2, '0') + "-" + String(d.getDate()).padStart(2, '0');
+}
 
-/* 🍞 CUSTOM TOAST FUNCTION */
+/* 🍞 CUSTOM TOAST */
 function showToast(message) {
   let container = document.getElementById("toast-container");
   if(!container) {
@@ -28,10 +32,10 @@ function showToast(message) {
   }, 3000);
 }
 
-/* 🔐 LOCK SCREEN & KEYPAD (FIXED) */
+/* 🔐 LOCK SCREEN */
 let codeBuf = ""; 
 const dots = document.getElementById("dots");
-const keypadEl = document.getElementById("keypad"); // Element ko bahar nikal liya taaki pura load hoke hi chale
+const keypadEl = document.getElementById("keypad");
 
 function renderKeypad() {
   if(!keypadEl) return;
@@ -52,7 +56,6 @@ function renderKeypad() {
   });
 }
 
-// DOM fully load hone ke baad render karo
 document.addEventListener("DOMContentLoaded", () => {
     renderKeypad();
 });
@@ -107,16 +110,19 @@ function renderHome() {
 /* DAILY LOG */
 function renderToday() {
   if(!state.profile) return renderHome();
+  
+  // Har baar check karo ki date change hui hai ya nahi (12 AM Lock Logic)
+  state.todayDate = getToday(); 
+
   view.innerHTML = `<p style="text-align:center; padding:40px; color:var(--text-muted);">Loading...</p>`;
   unsubs.forEach(u=>u()); unsubs = [];
   
-  const today = getToday();
   unsubs.push(onSnapshot(collection(db, "profiles", state.profile, "chapters"), (s) => {
     allChapters = s.docs.map(d => ({id: d.id, ...d.data()}));
     renderTodayUI();
   }));
   
-  unsubs.push(onSnapshot(doc(db, "profiles", state.profile, "dailyLogs", today), (s) => {
+  unsubs.push(onSnapshot(doc(db, "profiles", state.profile, "dailyLogs", state.todayDate), (s) => {
     currentLog = s.exists() ? s.data() : { entries: {} };
     renderTodayUI();
   }));
@@ -130,8 +136,7 @@ function renderToday() {
 function renderTodayUI() {
   const entries = currentLog.entries || {};
   const loggedChapters = allChapters.filter(c => entries[c.id]);
-  const today = getToday();
-  const todayPlans = allPlans.filter(t => t.date <= today);
+  const todayPlans = allPlans.filter(t => t.date <= state.todayDate);
 
   view.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
@@ -144,7 +149,7 @@ function renderTodayUI() {
     <div class="main-box">
       <div class="box-header">
         <div><b style="font-size:16px;">Aaj kya padha?</b></div>
-        <span style="font-size:13px; color:var(--text-muted);">${today}</span>
+        <span style="font-size:13px; color:var(--text-muted);">${state.todayDate}</span>
       </div>
       <div class="box-body" id="logged-chapters-list">
         ${loggedChapters.length === 0 ? '<p style="color:var(--text-muted); font-size:14px; text-align:center; padding:10px;">Kuch nahi padha abhi tak? 😴</p>' : ''}
@@ -204,20 +209,21 @@ function renderTodayUI() {
   });
 }
 
+// 🔥 REMOVE LOG (Real-time fix)
 window.__removeLog = async (chId) => {
   if(!confirm("Pakka remove karna hai?")) return;
-  const today = getToday();
-  const logRef = doc(db, "profiles", state.profile, "dailyLogs", today);
+  const logRef = doc(db, "profiles", state.profile, "dailyLogs", state.todayDate);
   const snap = await getDoc(logRef);
   if(snap.exists()) {
     let log = snap.data();
     delete log.entries[chId];
     await setDoc(logRef, log, { merge: true });
     showToast("🗑️ Hata diya! Wapas padhna ho toh add kar lena.");
+    // Real-time onSnapshot se auto update ho jayega UI
   }
 };
 
-/* MULTI-SELECT PICKER WITH INDIVIDUAL FORMS */
+/* MULTI-SELECT PICKER */
 window.__openMultiPicker = () => {
   let selected = new Set();
   const renderList = (search = "") => {
@@ -270,7 +276,7 @@ window.__openMultiPicker = () => {
   };
 };
 
-/* BULK FORM (Individual boxes per chapter) */
+/* BULK FORM */
 window.__openBulkForm = (ids) => {
   const formHTML = ids.map(id => {
     const ch = allChapters.find(c => c.id === id);
@@ -333,8 +339,7 @@ window.__openBulkForm = (ids) => {
 
   document.getElementById("btn-cancel-bulk").onclick = () => document.getElementById("modalRoot").innerHTML = "";
   document.getElementById("btn-save-bulk").onclick = async () => {
-    const today = getToday();
-    const logRef = doc(db, "profiles", state.profile, "dailyLogs", today);
+    const logRef = doc(db, "profiles", state.profile, "dailyLogs", state.todayDate);
     const snap = await getDoc(logRef);
     let log = snap.exists() ? snap.data() : { entries: {} };
 
@@ -361,7 +366,7 @@ window.__openBulkForm = (ids) => {
   };
 };
 
-/* EDIT SINGLE CHAPTER LOG */
+/* EDIT SINGLE CHAPTER */
 window.__openLog = (id, name) => {
   const existing = currentLog.entries?.[id] || {};
   const src = existing.source || "NCERT";
@@ -373,7 +378,6 @@ window.__openLog = (id, name) => {
     <div class="modal" onclick="if(event.target===this)this.remove()">
       <div class="sheet">
         <h3 style="margin-top:0; margin-bottom:24px; font-size:22px;">${name}</h3>
-        
         <label style="color:var(--text-muted); font-size:14px; margin-bottom:8px; display:block;">Kaha se padha? (Source)</label>
         <select id="src" style="margin-bottom:12px;">
           <option ${src==="NCERT"?"selected":""}>NCERT</option>
@@ -412,8 +416,7 @@ window.__openLog = (id, name) => {
   };
 
   document.getElementById("btn-save-single").onclick = async () => {
-    const today = getToday();
-    const logRef = doc(db, "profiles", state.profile, "dailyLogs", today);
+    const logRef = doc(db, "profiles", state.profile, "dailyLogs", state.todayDate);
     const snap = await getDoc(logRef);
     let log = snap.exists() ? snap.data() : { entries: {} };
     
@@ -550,8 +553,7 @@ window.__pickTask = async (taskId, taskTitle) => {
 };
 
 window.__attachTaskToChapter = async (tId, chId, tTitle) => {
-  const today = getToday();
-  const logRef = doc(db, "profiles", state.profile, "dailyLogs", today);
+  const logRef = doc(db, "profiles", state.profile, "dailyLogs", state.todayDate);
   const snap = await getDoc(logRef);
   let log = snap.exists() ? snap.data() : { entries: {} };
   
