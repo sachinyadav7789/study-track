@@ -88,29 +88,51 @@ body {
     padding: 20px 16px;
 }
 
-/* 🔐 LOCK SCREEN FIX */
+/* 📱 NEW INSTALL BAR (Content ko nahi dabayega) */
+#installAppBar {
+    position: relative;
+    background: var(--primary);
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    z-index: 1000;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+}
+
+#installBtn {
+    background: white;
+    color: var(--primary);
+    border: none;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* 🔐 LOCK SCREEN */
 #lockScreen {
-    position: fixed;
-    inset: 0;
-    background: var(--bg-grad);
+    min-height: calc(100vh - 60px);
+    /* Agar install bar aaye toh jagah adjust karega */
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 1000;
+    padding: 20px;
 }
 
 .lock-content {
     text-align: center;
     width: 100%;
     max-width: 320px;
-    padding: 20px;
+    margin: auto;
 }
 
 .keypad {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 16px;
-    margin: 20px auto 0;
+    margin: 25px auto 0;
     width: 100%;
 }
 
@@ -118,10 +140,10 @@ body {
     background: var(--glass);
     border: 1px solid var(--glass-border);
     color: white;
-    padding: 20px;
+    padding: 18px 0;
     text-align: center;
     border-radius: 20px;
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s;
@@ -154,7 +176,7 @@ body {
     transform: scale(1.3);
 }
 
-/* Bottom Nav */
+/* Baaki CSS same rahega... */
 .bottomnav {
     position: fixed;
     bottom: 0;
@@ -187,7 +209,6 @@ body {
     font-weight: 600;
 }
 
-/* Profiles */
 .profile-card {
     display: flex;
     align-items: center;
@@ -239,7 +260,6 @@ body {
     background: linear-gradient(135deg, var(--grey), #52525b);
 }
 
-/* Cards & Boxes */
 .main-box {
     background: var(--glass);
     backdrop-filter: blur(10px);
@@ -280,7 +300,6 @@ body {
     background: var(--glass-hover);
 }
 
-/* Buttons */
 .btn {
     padding: 16px;
     background: var(--primary);
@@ -339,7 +358,6 @@ select:focus {
     box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
 }
 
-/* Modals */
 .modal {
     position: fixed;
     inset: 0;
@@ -363,7 +381,6 @@ select:focus {
     border-top: 1px solid var(--glass-border);
 }
 
-/* Toggle Switch */
 .toggle {
     width: 60px;
     height: 32px;
@@ -417,7 +434,6 @@ select:focus {
     font-weight: 500;
 }
 
-/* Custom Checkbox */
 .cb-wrapper {
     display: flex;
     align-items: center;
@@ -455,7 +471,6 @@ select:focus {
     border-color: var(--primary);
 }
 
-/* Custom Chapter Form Box */
 .chapter-form-box {
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid var(--glass-border);
@@ -478,7 +493,6 @@ select:focus {
     gap: 12px;
 }
 
-/* TOAST */
 #toast-container {
     position: fixed;
     top: 20px;

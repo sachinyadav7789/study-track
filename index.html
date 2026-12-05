@@ -11,10 +11,10 @@
 </head>
 <body>
 
-  <!-- Install App Button -->
-  <div id="installAppBar" class="hidden" style="position:fixed; top:0; left:0; right:0; background:var(--primary); color:white; display:flex; justify-content:space-between; align-items:center; padding:12px 20px; z-index:10000; box-shadow:0 4px 15px rgba(0,0,0,0.5);">
+  <!-- Ab ye bar Fixed nahi hai, normal flow me aayega -->
+  <div id="installAppBar" class="hidden">
     <div style="font-weight:600; font-size:14px;">📱 Install Study Tracker</div>
-    <button id="installBtn" style="background:white; color:var(--primary); border:none; padding:8px 16px; border-radius:20px; font-weight:bold; cursor:pointer;">Install</button>
+    <button id="installBtn">Install</button>
   </div>
 
   <!-- Lock Screen -->
@@ -23,24 +23,19 @@
       <h2 style="margin-bottom:8px; font-size:24px; color:#f8fafc;">Welcome Back</h2>
       <p style="color:var(--text-muted); font-size:14px; margin-bottom:20px;">Enter Secret Code</p>
       
-      <!-- Dots -->
       <div class="dots" id="dots">
         <div class="dot"></div><div class="dot"></div><div class="dot"></div>
         <div class="dot"></div><div class="dot"></div><div class="dot"></div>
       </div>
 
-      <!-- Keypad -->
       <div class="keypad" id="keypad"></div>
 
-      <!-- Error Message -->
       <p id="lockMsg" style="color:#ef4444; margin-top:16px; height:20px; font-weight:600; font-size:14px;"></p>
     </div>
   </div>
 
-  <!-- Main App -->
   <div class="app hidden" id="app"><div id="view"></div></div>
 
-  <!-- Bottom Nav -->
   <nav class="bottomnav hidden" id="nav">
     <button class="navbtn active" data-t="home" onclick="window.__nav('home')">Home</button>
     <button class="navbtn" data-t="today" onclick="window.__nav('today')">Daily Log</button>
@@ -54,14 +49,12 @@
   <script type="module" src="script.js"></script>
   
   <script>
-    // Service Worker
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW error', err));
       });
     }
 
-    // PWA Install Prompt
     let deferredPrompt;
     const installBar = document.getElementById('installAppBar');
     const installBtn = document.getElementById('installBtn');
