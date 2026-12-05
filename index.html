@@ -3,18 +3,38 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#0b1120">
+  <meta name="theme-color" content="#09090b">
   <title>Study Tracker</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3135/3135755.png">
 </head>
 <body>
+
+  <!-- Install App Button -->
+  <div id="installAppBar" class="hidden" style="position:fixed; top:0; left:0; right:0; background:var(--primary); color:white; display:flex; justify-content:space-between; align-items:center; padding:12px 20px; z-index:10000; box-shadow:0 4px 15px rgba(0,0,0,0.5);">
+    <div style="font-weight:600; font-size:14px;">📱 Install Study Tracker</div>
+    <button id="installBtn" style="background:white; color:var(--primary); border:none; padding:8px 16px; border-radius:20px; font-weight:bold; cursor:pointer;">Install</button>
+  </div>
+
+  <!-- Lock Screen -->
   <div id="lockScreen">
-    <h2 style="margin-bottom:10px; font-weight:600;">Welcome Back</h2>
-    <p style="color:var(--text-muted); font-size:14px;">Enter Secret Code</p>
-    <div class="dots" id="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
-    <div class="keypad" id="keypad"></div>
-    <p id="lockMsg" style="color:#ef4444; margin-top:20px; height:20px; font-weight:bold;"></p>
+    <div class="lock-content">
+      <h2 style="margin-bottom:8px; font-size:24px; color:#f8fafc;">Welcome Back</h2>
+      <p style="color:var(--text-muted); font-size:14px; margin-bottom:20px;">Enter Secret Code</p>
+      
+      <!-- Dots -->
+      <div class="dots" id="dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+
+      <!-- Keypad -->
+      <div class="keypad" id="keypad"></div>
+
+      <!-- Error Message -->
+      <p id="lockMsg" style="color:#ef4444; margin-top:16px; height:20px; font-weight:600; font-size:14px;"></p>
+    </div>
   </div>
 
   <div class="app hidden" id="app"><div id="view"></div></div>
@@ -27,6 +47,35 @@
   </nav>
 
   <div id="modalRoot"></div>
-  <script type="module" src="user.js"></script>
+  <div id="toast-container"></div>
+  
+  <script type="module" src="script.js"></script>
+  
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW error', err));
+      });
+    }
+
+    let deferredPrompt;
+    const installBar = document.getElementById('installAppBar');
+    const installBtn = document.getElementById('installBtn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBar.classList.remove('hidden');
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') installBar.classList.add('hidden');
+        deferredPrompt = null;
+      }
+    });
+  </script>
 </body>
 </html>

@@ -3,9 +3,9 @@
 :root {
     --bg: #09090b;
     --bg-grad: radial-gradient(circle at top right, #1e1b4b 0%, #09090b 50%);
-    --glass: rgba(255, 255, 255, 0.03);
-    --glass-hover: rgba(255, 255, 255, 0.08);
-    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass: rgba(255, 255, 255, 0.05);
+    --glass-hover: rgba(255, 255, 255, 0.1);
+    --glass-border: rgba(255, 255, 255, 0.1);
     --text: #f8fafc;
     --text-muted: #a1a1aa;
     --primary: #8b5cf6;
@@ -88,30 +88,34 @@ body {
     padding: 20px 16px;
 }
 
-/* Lock Screen */
+/* 🔐 LOCK SCREEN FIX */
 #lockScreen {
     position: fixed;
     inset: 0;
     background: var(--bg-grad);
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
     z-index: 1000;
+}
+
+.lock-content {
+    text-align: center;
+    width: 100%;
+    max-width: 320px;
+    padding: 20px;
 }
 
 .keypad {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 16px;
-    max-width: 280px;
+    margin: 20px auto 0;
     width: 100%;
-    margin-top: 30px;
 }
 
 .key {
     background: var(--glass);
-    backdrop-filter: blur(20px);
     border: 1px solid var(--glass-border);
     color: white;
     padding: 20px;
@@ -132,7 +136,8 @@ body {
 .dots {
     display: flex;
     gap: 16px;
-    margin: 25px 0;
+    justify-content: center;
+    margin: 0;
 }
 
 .dot {
@@ -155,7 +160,7 @@ body {
     bottom: 0;
     left: 0;
     right: 0;
-    background: rgba(9, 9, 11, 0.7);
+    background: rgba(9, 9, 11, 0.85);
     backdrop-filter: blur(24px);
     border-top: 1px solid var(--glass-border);
     display: flex;
@@ -473,7 +478,7 @@ select:focus {
     gap: 12px;
 }
 
-/* NEW TOAST MESSAGE */
+/* TOAST */
 #toast-container {
     position: fixed;
     top: 20px;
